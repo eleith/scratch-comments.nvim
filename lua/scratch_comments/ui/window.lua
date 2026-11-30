@@ -69,6 +69,7 @@ end
 ---@param spec ScratchFrame
 ---@param record ScratchCommentWindow
 function M.open(spec, record)
+  local save = assert(spec.on_save)
   spec.on_close = function()
     if current and current.comment_win == record.comment_win then
       current = nil
@@ -124,12 +125,12 @@ function M.open(spec, record)
     callback = function()
       local lines = vim.api.nvim_buf_get_lines(comment_buf, 0, -1, false)
       local text = vim.trim(table.concat(lines, "\n"))
-      local result = spec.on_save and spec.on_save(text)
-      if result == false then
-        return
+      local result, reason = save(text)
+      if not result then
+        error(reason or "Could not save the comment", 0)
       end
       vim.bo[comment_buf].modified = false
-      if record.on_saved then
+      if result ~= "unchanged" and record.on_saved then
         record.on_saved()
       end
       if result == "deleted" then

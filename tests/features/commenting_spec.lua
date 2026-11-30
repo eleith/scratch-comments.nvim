@@ -127,6 +127,55 @@ describe("the comment window", function()
   end)
 end)
 
+describe("a rejected comment write", function()
+  local function expect_rejected_write(command, reason)
+    local win = vim.api.nvim_get_current_win()
+    local buf = vim.api.nvim_get_current_buf()
+    local text = helpers.text()
+    local ok, err = pcall(function()
+      vim.cmd(command)
+    end)
+    expect.equality(ok, false)
+    expect.equality(tostring(err):find(reason, 1, true) ~= nil, true)
+    expect.equality(vim.api.nvim_win_is_valid(win), true)
+    expect.equality(vim.bo[buf].modified, true)
+    expect.equality(helpers.text(buf), text)
+  end
+
+  for _, unload in ipairs({ true, false }) do
+    it("keeps a draft after its source is " .. (unload and "unloaded" or "wiped"), function()
+      local source = vim.api.nvim_get_current_buf()
+      vim.cmd("new")
+      local other_win = vim.api.nvim_get_current_win()
+      vim.cmd.wincmd("p")
+      vim.cmd("2Comment")
+      local card_win = vim.api.nvim_get_current_win()
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "keep this", "draft" })
+      vim.api.nvim_set_current_win(other_win)
+      vim.api.nvim_buf_delete(source, { unload = unload, force = true })
+      vim.api.nvim_set_current_win(card_win)
+
+      for _, command in ipairs({ "w", "wq", "wq!" }) do
+        expect_rejected_write(command, "The comment source is no longer loaded")
+      end
+      expect.equality(#store.all(), 0)
+      vim.cmd("q!")
+      expect.equality(vim.api.nvim_win_is_valid(card_win), false)
+    end)
+  end
+
+  it("keeps an edit when the saved comment is gone", function()
+    vim.cmd.Comment()
+    helpers.write("original")
+    vim.cmd.Comment()
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "keep this edit" })
+    require("scratch_comments.comments").delete(store.all()[1])
+
+    expect_rejected_write("wq", "This comment is gone; nothing was saved")
+    expect.equality(#store.all(), 0)
+  end)
+end)
+
 describe("scratch.add()", function()
   it("defaults to the cursor line, or takes a range", function()
     vim.api.nvim_win_set_cursor(0, { 2, 0 })

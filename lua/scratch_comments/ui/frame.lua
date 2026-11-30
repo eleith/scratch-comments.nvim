@@ -16,13 +16,15 @@ local function frame_buffer(lines, filetype)
   return bufnr
 end
 
+---@alias ScratchSaveResult "saved"|"unchanged"|"deleted"
+
 ---@class ScratchFrame
 ---@field title string
 ---@field context string[]
 ---@field filetype string
 ---@field comment string
 ---@field comment_name? string name shown for the editable comment buffer
----@field on_save? fun(text: string): boolean|string? false keeps the text unsaved; "deleted" closes the editor
+---@field on_save? fun(text: string): ScratchSaveResult?, string? nil result rejects the write
 ---@field comment_title? string
 ---@field on_close? fun()
 

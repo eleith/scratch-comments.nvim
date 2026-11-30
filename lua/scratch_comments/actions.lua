@@ -42,14 +42,14 @@ end
 
 ---@param id string
 ---@param text string
----@return boolean|string? "deleted" when saving removes the comment
+---@return ScratchSaveResult? result
+---@return string? reason
 local function save_existing(id, text)
   local comment = vim.iter(store.all()):find(function(candidate)
     return candidate.id == id
   end)
   if not comment then
-    notify.warn("This comment is gone; nothing was saved")
-    return false
+    return nil, "This comment is gone; nothing was saved"
   end
   if text == "" then
     comments.delete(comment)
@@ -58,6 +58,7 @@ local function save_existing(id, text)
   end
   comments.edit(id, text)
   notify.info("Updated comment")
+  return "saved"
 end
 
 ---@param view ScratchComment|ScratchCommentView
@@ -115,8 +116,11 @@ local function edit_new(bufnr, file_path, where)
       if added then
         return save_existing(added.id, text)
       end
-      if text == "" or not vim.api.nvim_buf_is_valid(bufnr) then
-        return
+      if text == "" then
+        return "unchanged"
+      end
+      if not vim.api.nvim_buf_is_loaded(bufnr) then
+        return nil, "The comment source is no longer loaded"
       end
       added = comments.add({
         bufnr = bufnr,
@@ -127,6 +131,7 @@ local function edit_new(bufnr, file_path, where)
       }, where)
       record.id = added.id
       notify.info("Added comment")
+      return "saved"
     end,
   }, record)
 end
