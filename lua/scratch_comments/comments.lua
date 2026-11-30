@@ -261,16 +261,10 @@ vim.api.nvim_create_autocmd("BufEnter", {
           end,
         })
       end
-      -- A previously loaded file can be reentered without a read event. For
-      -- URI buffers an initial empty pane may still be waiting for BufReadCmd.
-      local lines = vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)
-      if not paths.is_uri(name) or lines[1] ~= "" then
-        vim.schedule(function()
-          if vim.api.nvim_buf_is_valid(bufnr) then
-            M.attach_buffer(bufnr)
-          end
-        end)
-      end
+      -- Reentering a loaded buffer may not fire a read event.
+      vim.schedule(function()
+        M.attach_buffer(bufnr)
+      end)
     end
   end,
 })

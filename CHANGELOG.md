@@ -10,6 +10,7 @@
   another card or clearing comments.
 - Keep a draft open and reject its first save if the source was edited,
   reloaded, or saved with pending changes.
+- Restore comments when reopening a multi-line URI buffer with a blank first line.
 
 ## [0.1.0] - 2026-09-30
 
