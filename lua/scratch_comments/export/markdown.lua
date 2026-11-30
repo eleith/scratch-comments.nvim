@@ -7,10 +7,11 @@ local function extension(path)
 end
 
 local function fence_for(text)
-  if (text or ""):find("```", 1, true) then
-    return "````"
+  local length = 3
+  for run in (text or ""):gmatch("`+") do
+    length = math.max(length, #run + 1)
   end
-  return "```"
+  return string.rep("`", length)
 end
 
 ---@param views ScratchCommentView[]

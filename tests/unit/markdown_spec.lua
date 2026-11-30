@@ -72,9 +72,10 @@ describe("markdown", function()
     expect.no_equality(rendered:find("- line 3, col 7–11 (comment-1)", 1, true), nil)
   end)
 
-  it("fences a snippet that contains a fence with four backticks", function()
-    local rendered = markdown.render({ view({ snippet = "```\ncode\n```" }) }, {})
-    expect.no_equality(rendered:find("````lua\n```\ncode\n```\n````", 1, true), nil)
+  it("wraps a snippet in a fence longer than any fence inside it", function()
+    local snippet = "`````\nmore code\n`````\n```lua\ncode\n```"
+    local rendered = markdown.render({ view({ snippet = snippet }) }, {})
+    expect.no_equality(rendered:find("\n``````lua\n" .. snippet .. "\n``````\n", 1, true), nil)
   end)
 
   it("lists orphans in their own section", function()
