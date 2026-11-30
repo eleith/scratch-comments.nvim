@@ -75,10 +75,34 @@ local function by_id(id)
   end)
 end
 
+local function row_comment_id(item)
+  local data = item and item.user_data
+  if type(data) == "table" and type(data.scratch_comments_id) == "string" then
+    return data.scratch_comments_id
+  end
+end
+
+-- An ID survives in-place replacements; never rewrite a list with foreign rows.
+---@param id integer
+local function owns_list(id)
+  if id ~= list_id then
+    return false
+  end
+  local qf = vim.fn.getqflist({ id = id, items = 1 })
+  if qf.id ~= id then
+    return false
+  end
+  return vim.iter(qf.items):all(row_comment_id)
+end
+
 ---@param expected_id integer?
 ---@return integer?
 local function manager_window(expected_id)
-  if not expected_id or vim.fn.getqflist({ id = 0 }).id ~= expected_id then
+  if
+    not expected_id
+    or vim.fn.getqflist({ id = 0 }).id ~= expected_id
+    or not owns_list(expected_id)
+  then
     return nil
   end
   if
@@ -115,8 +139,7 @@ local function selected()
   end
   local qf = vim.fn.getqflist({ items = 1 })
   local index = vim.api.nvim_win_get_cursor(0)[1]
-  local data = qf.items[index] and qf.items[index].user_data
-  return index, data and data.scratch_comments_id
+  return index, row_comment_id(qf.items[index])
 end
 
 ---@param target ScratchJump
@@ -143,10 +166,7 @@ local function try_jump(target)
   if line and comment.bufnr == target.source_buf then
     vim.api.nvim_win_set_cursor(target.source_win, { line, col or 0 })
   elseif comment.state == "inactive" or anchors.is_orphaned(comment) then
-    if
-      vim.api.nvim_win_is_valid(target.list_win)
-      and vim.fn.getqflist({ id = 0 }).id == target.list_id
-    then
+    if manager_window(target.list_id) == target.list_win then
       vim.api.nvim_set_current_win(target.list_win)
       refresh(target.comment_id, target.list_row, target.list_id)
     end
@@ -197,7 +217,7 @@ end
 -- Empty only the list we own, even if another list is current.
 function M.clear()
   local id = list_id
-  if id and vim.fn.getqflist({ id = id }).id == id then
+  if id and owns_list(id) then
     -- Replacing items in history redraws the current list; empty lines do not.
     vim.fn.setqflist({}, "r", { id = id, lines = {}, efm = "%m" })
   end
@@ -215,7 +235,7 @@ refresh = function(id, index, expected_id)
   end
   local anchored, orphans = filtered(active_filter)
   local items = quickfix.items(anchored, orphans)
-  vim.fn.setqflist({}, "r", { title = "Comments", items = items })
+  vim.fn.setqflist({}, "r", { id = expected_id, items = items })
   if #items == 0 then
     vim.api.nvim_win_call(qf_win, function()
       vim.cmd.cclose()
@@ -241,8 +261,7 @@ function M.refresh_comment(id)
     return
   end
   local row = vim.api.nvim_win_get_cursor(qf_win)[1]
-  local item = vim.fn.getqflist({ items = 1 }).items[row]
-  local selected_id = item and item.user_data and item.user_data.scratch_comments_id
+  local selected_id = row_comment_id(vim.fn.getqflist({ items = 1 }).items[row])
   refresh(selected_id or id or "", row, list_id)
 end
 
@@ -389,7 +408,7 @@ function M.open(filter)
   if #anchored + #orphans == 0 then
     local qf_win = manager_window(list_id)
     if qf_win then
-      vim.fn.setqflist({}, "r", { items = {} })
+      M.clear()
       vim.api.nvim_win_call(qf_win, function()
         vim.cmd.cclose()
       end)

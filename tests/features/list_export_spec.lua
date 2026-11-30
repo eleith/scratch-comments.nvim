@@ -105,9 +105,11 @@ describe(":CommentList", function()
 end)
 
 describe("the comment list manager", function()
-  it("edits a comment in the same card, then refreshes the list", function()
-    vim.cmd("CommentList")
+  it("edits and refreshes a comment after the native quickfix index changes", function()
+    vim.cmd.CommentList()
     local id = vim.fn.getqflist()[1].user_data.scratch_comments_id
+    vim.fn.setqflist({}, "r", { idx = 2 })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
     vim.cmd.Comment()
     expect.equality(helpers.text(), "on a")
     expect.equality(vim.bo.modifiable, true)
@@ -402,22 +404,33 @@ describe("the comment list manager", function()
     vim.cmd.cclose()
   end)
 
-  it("does not open a card for a stale quickfix row", function()
+  it("does not open a card after another plugin replaces our quickfix rows in place", function()
     vim.cmd.CommentList()
-    local items = vim.fn.getqflist()
-    items[1].user_data = {}
-    vim.fn.setqflist({}, "r", { items = items })
+    vim.fn.setqflist({}, "r", { items = { { text = "other diagnostics" } } })
     vim.cmd.Comment()
     expect.equality(#helpers.every_float(), 0)
-    expect.equality(helpers.notified()[#helpers.notified()], "This comment is gone")
-    vim.cmd.cclose()
+    expect.equality(helpers.notified()[#helpers.notified()], "Not a Scratch Comments list")
   end)
 
-  it("does not delete another plugin's quickfix entry", function()
+  it("does not rewrite a replaced list when saving an open card", function()
     vim.cmd.CommentList()
-    vim.fn.setqflist({}, " ", { items = { { filename = "other.lua", lnum = 1, text = "other" } } })
+    vim.cmd.Comment()
+    vim.fn.setqflist({}, "r", { items = { { text = "other diagnostics" } } })
+    helpers.write("revised")
+
+    expect.equality(store.all()[2].comment, "revised")
+    expect.equality(vim.fn.getqflist()[1].text, "other diagnostics")
+  end)
+
+  it("does not delete a comment from a quickfix list mixed with diagnostics", function()
+    vim.cmd.CommentList()
+    vim.fn.setqflist({}, "a", { items = { { text = "other diagnostics" } } })
+    local rows = vim.fn.getqflist()
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+
     vim.cmd.CommentDelete()
     expect.equality(#store.all(), 2)
+    expect.equality(vim.fn.getqflist(), rows)
     vim.cmd.cclose()
   end)
 
@@ -536,25 +549,18 @@ describe("the comment list manager", function()
     expect.equality(vim.api.nvim_get_current_win(), source_win)
   end)
 
-  it(
-    "does not enter a replacement quickfix list when a delayed read invalidates a location",
-    function()
-      local pending, qf_win = jump_to_pending_source("review-test:///replaced-list.lua")
-      local source_win = vim.api.nvim_get_current_win()
-      vim.fn.setqflist(
-        {},
-        " ",
-        { items = { { filename = "other.lua", lnum = 1, text = "other" } } }
-      )
-      vim.api.nvim_buf_set_lines(pending, 0, -1, false, { "first", "changed" })
-      vim.api.nvim_exec_autocmds("BufReadPost", { buffer = pending })
-      vim.wait(0)
-      expect.equality(store.all()[#store.all()].state, "inactive")
-      expect.equality(vim.api.nvim_get_current_win(), source_win)
-      expect.equality(vim.api.nvim_win_is_valid(qf_win), true)
-      expect.equality(vim.fn.getqflist()[1].text, "other")
-    end
-  )
+  it("does not enter a list replaced in place after a delayed jump", function()
+    local pending, qf_win = jump_to_pending_source("review-test:///replaced-list.lua")
+    local source_win = vim.api.nvim_get_current_win()
+    vim.fn.setqflist({}, "r", { items = { { filename = "other.lua", lnum = 1, text = "other" } } })
+    vim.api.nvim_buf_set_lines(pending, 0, -1, false, { "first", "changed" })
+    vim.api.nvim_exec_autocmds("BufReadPost", { buffer = pending })
+    vim.wait(0)
+    expect.equality(store.all()[#store.all()].state, "inactive")
+    expect.equality(vim.api.nvim_get_current_win(), source_win)
+    expect.equality(vim.api.nvim_win_is_valid(qf_win), true)
+    expect.equality(vim.fn.getqflist()[1].text, "other")
+  end)
 
   it("refreshes the list after leaving a delayed jump that becomes an orphan", function()
     local pending, qf_win = jump_to_pending_source("review-test:///left-source.lua")

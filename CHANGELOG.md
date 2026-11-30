@@ -16,6 +16,7 @@
 - Keep comments with renamed source buffers so export and quickfix use the new name.
 - Fall back to filesystem lookup when Git cannot start.
 - Remove stale quickfix entries when clearing comments without touching other lists.
+- Leave the quickfix list alone if it contains rows from another plugin.
 
 ### Changed
 

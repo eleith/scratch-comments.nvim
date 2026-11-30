@@ -143,19 +143,6 @@ describe(":CommentDelete", function()
     expect.equality(helpers.notified()[#helpers.notified()], "Not a Scratch Comments list")
   end)
 
-  it("does not use an open card when the quickfix row is stale", function()
-    local qf_win = vim.api.nvim_get_current_win()
-    vim.cmd.Comment()
-    local items = vim.fn.getqflist()
-    items[2].user_data = {}
-    vim.fn.setqflist({}, "r", { items = items })
-    vim.api.nvim_set_current_win(qf_win)
-    vim.api.nvim_win_set_cursor(qf_win, { 2, 0 })
-    vim.cmd.CommentDelete()
-    expect.equality(#store.all(), 2)
-    expect.equality(helpers.notified()[#helpers.notified()], "This comment is gone")
-  end)
-
   it("does nothing after a card has closed", function()
     vim.cmd.Comment()
     vim.cmd.quit()
@@ -263,6 +250,17 @@ describe(":CommentClear", function()
     vim.cmd.CommentClear()
     expect.equality(vim.fn.getqflist()[1].text, "keep this")
     expect.equality(vim.fn.getqflist({ id = comment_list_id, items = 1 }).items, {})
+  end)
+
+  it("leaves a quickfix list alone when it contains both comments and diagnostics", function()
+    local id = vim.fn.getqflist({ id = 0 }).id
+    vim.fn.setqflist({}, "a", { items = { { text = "other diagnostics" } } })
+    expect.equality(vim.fn.getqflist({ id = 0 }).id, id)
+    local rows = vim.fn.getqflist()
+
+    vim.cmd.CommentClear()
+    expect.equality(#store.all(), 0)
+    expect.equality(vim.fn.getqflist(), rows)
   end)
 
   it("empties the comment list in history without changing the current list", function()
