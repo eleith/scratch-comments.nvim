@@ -198,6 +198,7 @@ function M.clear()
     return
   end
   comments.clear()
+  require("scratch_comments.list").clear()
   notify.info("Cleared comments")
 end
 

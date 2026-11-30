@@ -15,6 +15,7 @@
   identical text remains. Parked comments still reattach on a matching reopen.
 - Keep comments with renamed source buffers so export and quickfix use the new name.
 - Fall back to filesystem lookup when Git cannot start.
+- Remove stale quickfix entries when clearing comments without touching other lists.
 
 ## [0.1.0] - 2026-09-30
 

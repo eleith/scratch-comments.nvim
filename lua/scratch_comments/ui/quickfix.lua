@@ -45,8 +45,9 @@ function M.list(views, orphans)
   end
 
   vim.fn.setqflist({}, " ", { title = "Comments", items = M.items(views, orphans) })
+  local id = vim.fn.getqflist({ id = 0 }).id
   vim.cmd.copen()
-  return vim.fn.getqflist({ id = 0 }).id
+  return id
 end
 
 return M

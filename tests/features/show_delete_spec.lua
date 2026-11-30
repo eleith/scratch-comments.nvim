@@ -240,5 +240,51 @@ describe(":CommentClear", function()
     local namespace = vim.api.nvim_get_namespaces().scratch_comments
     expect.equality(#store.all(), 0)
     expect.equality(#vim.api.nvim_buf_get_extmarks(source, namespace, 0, -1, {}), 0)
+    expect.equality(vim.fn.getqflist(), {})
+  end)
+
+  it("does not clear a list installed by a quickfix window hook", function()
+    local qf_buf = vim.api.nvim_get_current_buf()
+    vim.cmd.cclose()
+    vim.api.nvim_buf_delete(qf_buf, { force = true })
+    local comment_list_id
+    local hook = vim.api.nvim_create_autocmd("FileType", {
+      pattern = "qf",
+      once = true,
+      callback = function()
+        comment_list_id = vim.fn.getqflist({ id = 0 }).id
+        vim.fn.setqflist({}, " ", { items = { { text = "keep this" } } })
+      end,
+    })
+
+    vim.cmd.CommentList()
+    pcall(vim.api.nvim_del_autocmd, hook)
+    assert(comment_list_id, "expected the quickfix FileType hook to run")
+    vim.cmd.CommentClear()
+    expect.equality(vim.fn.getqflist()[1].text, "keep this")
+    expect.equality(vim.fn.getqflist({ id = comment_list_id, items = 1 }).items, {})
+  end)
+
+  it("empties the comment list in history without changing the current list", function()
+    local comment_list_id = vim.fn.getqflist({ id = 0 }).id
+    vim.fn.setqflist({}, " ", {
+      title = "Other diagnostics",
+      items = {
+        { filename = "other.lua", lnum = 2, text = "first" },
+        { filename = "other.lua", lnum = 3, text = "second" },
+      },
+    })
+    local current_list = vim.fn.getqflist({ id = 0, items = 1, title = 1 })
+    local qf_win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_cursor(qf_win, { 2, 0 })
+
+    vim.cmd.CommentClear()
+    expect.equality(vim.fn.getqflist({ id = comment_list_id, items = 1 }), {
+      id = comment_list_id,
+      items = {},
+    })
+    expect.equality(vim.fn.getqflist({ id = 0, items = 1, title = 1 }), current_list)
+    expect.equality(vim.api.nvim_get_current_win(), qf_win)
+    expect.equality(vim.api.nvim_win_get_cursor(qf_win), { 2, 0 })
   end)
 end)

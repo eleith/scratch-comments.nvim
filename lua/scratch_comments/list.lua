@@ -236,6 +236,15 @@ local function jump()
   })
 end
 
+-- Empty only the list we own, even if another list is current.
+function M.clear()
+  local id = list_id
+  if id and vim.fn.getqflist({ id = id }).id == id then
+    -- Replacing items in history redraws the current list; empty lines do not.
+    vim.fn.setqflist({}, "r", { id = id, lines = {}, efm = "%m" })
+  end
+end
+
 -- Update the manager behind an open editor, without taking focus or opening
 -- a list that the user already closed. Replace items in the same quickfix ID.
 ---@param id string
