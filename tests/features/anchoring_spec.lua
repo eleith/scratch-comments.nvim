@@ -134,6 +134,67 @@ describe("an orphan", function()
   end)
 end)
 
+describe("renaming a source buffer", function()
+  local saved_as
+
+  after_each(function()
+    if saved_as then
+      vim.fn.delete(saved_as)
+      saved_as = nil
+    end
+  end)
+
+  it("keeps the comment on the same buffer when its name is cleared and set again", function()
+    local source = helpers.buffer("before-rename.txt", { "first", "target" })
+    vim.cmd("2Comment")
+    helpers.write("on target")
+    local id = only().id
+    vim.cmd("0file")
+    expect.equality(helpers.sign_at(2), "│")
+    vim.cmd.file("tests/renamed-source.txt")
+
+    local exported = vim.json.decode(scratch.render("json")).comments[1]
+    expect.equality(exported.file, vim.api.nvim_buf_get_name(source))
+    expect.equality(exported.relative_path, "tests/renamed-source.txt")
+    expect.equality(only().id, id)
+    expect.equality(helpers.sign_at(2), "│")
+    vim.api.nvim_buf_set_lines(source, 0, 0, false, { "inserted" })
+    expect.equality(only().start_line, 3)
+    vim.cmd.CommentList()
+    vim.cmd.cc()
+    expect.equality(vim.api.nvim_get_current_buf(), source)
+    expect.equality(vim.api.nvim_win_get_cursor(0)[1], 3)
+  end)
+
+  it("restores a comment under the new name after :saveas and wipe", function()
+    saved_as = vim.fn.tempname() .. ".txt"
+    helpers.buffer("before-saveas.txt", { "first", "target" })
+    vim.cmd("2Comment")
+    helpers.write("on target")
+    vim.cmd.saveas({ args = { saved_as }, magic = { file = false, bar = false } })
+    vim.cmd.bwipeout()
+    vim.cmd.edit({ args = { saved_as }, magic = { file = false, bar = false } })
+    expect.equality(
+      vim.wait(1000, function()
+        return helpers.sign_at(2) == "│"
+      end),
+      true
+    )
+    expect.equality(only().comment, "on target")
+  end)
+
+  it("uses the current source name when a draft is first saved", function()
+    local source = helpers.buffer("before-draft-rename.txt", { "target" })
+    vim.cmd.Comment()
+    vim.api.nvim_buf_set_name(source, "after-draft-rename.txt")
+    helpers.write("on target")
+
+    local exported = vim.json.decode(scratch.render("json")).comments[1]
+    expect.equality(exported.file, vim.api.nvim_buf_get_name(source))
+    expect.equality(exported.relative_path, "after-draft-rename.txt")
+  end)
+end)
+
 describe("a file's comments", function()
   before_each(function()
     vim.cmd.edit("tests/fixtures/lifecycle.txt")

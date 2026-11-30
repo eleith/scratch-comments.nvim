@@ -16,6 +16,14 @@ describe("git_root", function()
     expect.equality(paths.git_root(root .. "/lua/scratch_comments/paths.lua"), root)
   end)
 
+  it("finds the repository when Git is not on PATH", function()
+    local path = vim.env.PATH
+    vim.env.PATH = vim.fn.tempname()
+    local ok, root = pcall(paths.git_root, vim.fn.getcwd() .. "/README.md")
+    vim.env.PATH = path
+    expect.equality({ ok, root }, { true, vim.fn.getcwd() })
+  end)
+
   it("uses the working directory for a file with no path", function()
     expect.equality(paths.git_root(""), vim.fn.getcwd())
   end)

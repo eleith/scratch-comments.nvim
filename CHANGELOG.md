@@ -13,6 +13,8 @@
 - Restore comments when reopening a multi-line URI buffer with a blank first line.
 - Keep comments orphaned when a live URI edit invalidates their range, even if
   identical text remains. Parked comments still reattach on a matching reopen.
+- Keep comments with renamed source buffers so export and quickfix use the new name.
+- Fall back to filesystem lookup when Git cannot start.
 
 ## [0.1.0] - 2026-09-30
 

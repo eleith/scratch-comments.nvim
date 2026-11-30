@@ -94,8 +94,6 @@ end
 ---@param where ScratchLocation
 local function edit_new(bufnr, file_path, where)
   local source_tick = vim.api.nvim_buf_get_changedtick(bufnr)
-  local relative_path = paths.is_uri(file_path) and file_path
-    or paths.relative_path(paths.git_root(file_path), file_path)
   ---@type ScratchComment?
   local added
   ---@type ScratchCommentWindow
@@ -127,12 +125,15 @@ local function edit_new(bufnr, file_path, where)
       if vim.api.nvim_buf_get_changedtick(bufnr) ~= source_tick then
         return nil, "The comment source changed. Copy draft, :q!, reopen."
       end
+      local name = vim.api.nvim_buf_get_name(bufnr)
+      if name == "" then
+        return nil, "The source buffer no longer has a name"
+      end
       added = comments.add({
         bufnr = bufnr,
         comment = text,
-        file_path = file_path,
-        source_name = file_path,
-        relative_path = relative_path,
+        file_path = name,
+        relative_path = paths.display_path(name),
       }, where)
       record.id = added.id
       notify.info("Added comment")
@@ -180,7 +181,7 @@ function M.comment(start_line, end_line, use_selection)
     return
   end
 
-  edit_new(bufnr, paths.is_uri(name) and name or vim.fn.fnamemodify(name, ":p"), where)
+  edit_new(bufnr, name, where)
 end
 
 ---@param on? boolean

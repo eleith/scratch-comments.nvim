@@ -105,8 +105,7 @@ local function snapshot(comment, bufnr)
   return true
 end
 
--- Snapshot while extmarks and text still exist. BufUnload, BufDelete and
--- BufWipeout can all fire for the same buffer; only the first does work.
+-- Snapshot while extmarks and text still exist.
 ---@param bufnr integer
 function M.park_buffer(bufnr)
   for _, comment in ipairs(store.in_buffer(bufnr)) do
@@ -188,10 +187,31 @@ vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
   end,
 })
 
-vim.api.nvim_create_autocmd({ "BufUnload", "BufDelete", "BufWipeout" }, {
+-- BufDelete and BufWipeout can also signal a rename, not a loss of text.
+vim.api.nvim_create_autocmd("BufUnload", {
   group = group,
   callback = function(args)
     M.park_buffer(args.buf)
+  end,
+})
+
+vim.api.nvim_create_autocmd("BufFilePost", {
+  group = group,
+  callback = function(args)
+    local attached = store.in_buffer(args.buf)
+    if #attached == 0 then
+      return
+    end
+    local name = vim.api.nvim_buf_get_name(args.buf)
+    if name == "" then
+      return -- Keep the live anchors and last known path until the buffer has a name.
+    end
+    local relative_path = paths.display_path(name)
+    for _, comment in ipairs(attached) do
+      comment.source_name = name
+      comment.file_path = name
+      comment.relative_path = relative_path
+    end
   end,
 })
 

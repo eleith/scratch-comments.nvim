@@ -9,7 +9,11 @@ function M.is_uri(name)
 end
 
 local function run(args)
-  local result = vim.system(args, { text = true }):wait()
+  local ok, process = pcall(vim.system, args, { text = true })
+  if not ok then
+    return nil
+  end
+  local result = process:wait()
   if result.code == 0 then
     return vim.trim(result.stdout or "")
   end
@@ -68,6 +72,12 @@ function M.relative_path(root, path)
   end
 
   return path
+end
+
+---@param path string
+---@return string
+function M.display_path(path)
+  return M.is_uri(path) and path or M.relative_path(M.git_root(path), path)
 end
 
 return M
