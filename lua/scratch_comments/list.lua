@@ -284,15 +284,8 @@ function M.edit_selected()
   if not index then
     return false
   end
-  if not id or not by_id(id) then
-    notify.warn("This comment is gone")
-    return true
-  end
-  local entry = vim.iter(views.anchored()):find(function(view)
-    return view.id == id
-  end) or vim.iter(views.orphans()):find(function(view)
-    return view.id == id
-  end)
+  local comment = id and by_id(id)
+  local entry = comment and views.for_card(comment)
   if not entry then
     notify.warn("This comment is gone")
     return true
@@ -313,7 +306,7 @@ function M.edit_selected()
       end
     end)
   end, function()
-    refresh(id, index, expected_id)
+    refresh(entry.id, index, expected_id)
   end)
   if comment_win then
     parent_win = vim.api.nvim_win_get_config(comment_win).win

@@ -26,6 +26,7 @@
 - Simplify delayed quickfix jumps by using the existing source reattachment callback.
 - `:Comment` ranges use whole lines. For exact Visual selections, use
   `<Cmd>Comment<CR>` instead of `:Comment<CR>` in your Visual mapping.
+- Find the comment to open before reading its source text.
 
 ## [0.1.0] - 2026-09-30
 

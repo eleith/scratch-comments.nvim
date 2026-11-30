@@ -10,21 +10,6 @@ local window = require("scratch_comments.ui.window")
 
 local M = {}
 
----@param bufnr integer
----@param start_line integer
----@param end_line integer
----@param start_col? integer
----@param end_col? integer
----@return ScratchCommentView?
-local function find_anchor(bufnr, start_line, end_line, start_col, end_col)
-  return vim.iter(views.in_buffer(bufnr)):find(function(view)
-    return view.start_line == start_line
-      and view.end_line == end_line
-      and view.start_col == start_col
-      and view.end_col == end_col
-  end)
-end
-
 ---@param first integer
 ---@param last integer
 ---@return ScratchLocation
@@ -174,8 +159,7 @@ local function comment_at(where)
     return
   end
 
-  local existing =
-    find_anchor(bufnr, where.start_line, where.end_line, where.start_col, where.end_col)
+  local existing = views.find_at(bufnr, where)
   if existing then
     M.show(existing, vim.api.nvim_get_current_win(), nil, function()
       require("scratch_comments.list").refresh_comment(existing.id)

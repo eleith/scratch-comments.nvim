@@ -45,6 +45,37 @@ describe(":Comment", function()
     expect.equality(views.anchored()[1].comment, "edited comment")
   end)
 
+  it("reads only the live snippet for the card being reopened", function()
+    local source = vim.api.nvim_get_current_buf()
+    vim.cmd("1Comment")
+    helpers.write("first comment")
+    vim.cmd("2Comment")
+    helpers.write("second comment")
+    helpers.buffer("other.md", { "another source" })
+    vim.cmd.Comment()
+    helpers.write("other comment")
+    vim.cmd.buffer(source)
+    vim.api.nvim_buf_set_text(source, 0, 0, 0, 3, { "updated" })
+
+    local read_text = views.text
+    local reads = {}
+    ---@diagnostic disable-next-line: duplicate-set-field -- record snippet reads during open
+    views.text = function(bufnr, first, last, ...)
+      table.insert(reads, { bufnr, first, last })
+      return read_text(bufnr, first, last, ...)
+    end
+    local ok, err = pcall(function()
+      vim.cmd("1Comment")
+    end)
+    views.text = read_text
+    assert(ok, err)
+
+    local context_win, comment_win = helpers.panes()
+    expect.equality(reads, { { source, 1, 1 } })
+    expect.equality(helpers.text(vim.api.nvim_win_get_buf(context_win)), "updated")
+    expect.equality(helpers.title(comment_win), " comment (1 of 2) [NORMAL] ")
+  end)
+
   it("on a range adds a separate comment over those lines", function()
     vim.cmd("1Comment")
     helpers.write("on one")
