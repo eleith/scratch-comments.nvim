@@ -4,8 +4,8 @@ local views = require("scratch_comments.model.views")
 local expect = MiniTest.expect
 
 ---@param keys string a visual selection, such as "viw"
-local function select(keys)
-  vim.cmd("normal! " .. keys .. "\27")
+local function comment_selection(keys)
+  vim.api.nvim_feedkeys(vim.keycode(keys .. "<F5>"), "xt", false)
 end
 
 -- Only the text decorations, not the signs or tracking anchors.
@@ -28,13 +28,13 @@ end
 before_each(function()
   helpers.reset()
   helpers.buffer("spans.md", { "the quick brown fox", "café → bar", "one two", "three four" })
+  vim.keymap.set("x", "<F5>", "<Cmd>Comment<CR>", { buffer = true })
 end)
 
 describe("a charwise selection", function()
   before_each(function()
     vim.api.nvim_win_set_cursor(0, { 1, 4 })
-    select("viw")
-    vim.cmd("'<,'>Comment")
+    comment_selection("viw")
   end)
 
   it("names its columns in the title", function()
@@ -57,17 +57,18 @@ describe("a charwise selection", function()
 
   it("opens an existing comment on the exact selection for editing", function()
     helpers.write("on quick")
-    select("viw")
-    vim.cmd("'<,'>Comment")
+    comment_selection("viw")
     expect.equality(helpers.text(), "on quick")
     helpers.write("edited quick")
     expect.equality(#views.anchored(), 1)
     expect.equality(views.anchored()[1].comment, "edited quick")
   end)
 
-  it("is separate from a comment on the whole line", function()
+  it("is separate from a numeric range on the same line", function()
     helpers.write("on quick")
-    vim.cmd("Comment")
+    expect.equality({ vim.fn.line("'<"), vim.fn.line("'>") }, { 1, 1 })
+    vim.cmd("1,1Comment")
+    expect.equality(helpers.text(), "")
     helpers.write("on the line")
     vim.cmd("1Comment")
     expect.equality(helpers.text(), "on the line")
@@ -81,8 +82,7 @@ describe("a span", function()
 
   before_each(function()
     vim.api.nvim_win_set_cursor(0, { 1, 4 })
-    select("viw")
-    vim.cmd("'<,'>Comment")
+    comment_selection("viw")
     helpers.write("on quick")
     quick = views.anchored()[1]
   end)
@@ -154,27 +154,49 @@ describe("a span", function()
 end)
 
 describe("a selection", function()
+  local selection
+
+  before_each(function()
+    selection = vim.o.selection
+  end)
+
+  after_each(function()
+    vim.o.selection = selection
+  end)
+
   it("keeps a multibyte character whole", function()
     vim.api.nvim_win_set_cursor(0, { 2, 0 })
-    select("v3l")
-    vim.cmd("'<,'>Comment")
+    comment_selection("v3l")
     helpers.write("on café")
     expect.equality(views.anchored()[1].snippet, "café")
     expect.equality(highlights(), { { 1, 0, 1, 5, "ScratchCommentHighlight" } })
   end)
 
+  it("keeps the exact text in a reversed exclusive selection", function()
+    vim.o.selection = "exclusive"
+    vim.api.nvim_win_set_cursor(0, { 2, 5 })
+    comment_selection("v4h")
+    helpers.write("on café")
+    expect.equality(views.anchored()[1].snippet, "café")
+  end)
+
   it("to $ ends at the end of the line", function()
     vim.api.nvim_win_set_cursor(0, { 3, 4 })
-    select("v$")
-    vim.cmd("'<,'>Comment")
+    comment_selection("v$")
     helpers.write("to the end")
     expect.equality(views.anchored()[1].snippet, "two")
   end)
 
+  it("keeps a selection that starts just after the last character", function()
+    vim.api.nvim_win_set_cursor(0, { 3, 4 })
+    comment_selection("v$oj0")
+    helpers.write("on the newline and t")
+    expect.equality(views.anchored()[1].snippet, "\nt")
+  end)
+
   it("can cross lines, titled with line:col", function()
     vim.api.nvim_win_set_cursor(0, { 3, 4 })
-    select("vj")
-    vim.cmd("'<,'>Comment")
+    comment_selection("vj")
     expect.equality(lines_title(), " spans.md [lines 3:5–4:5] ")
     helpers.write("across lines")
     expect.equality(views.anchored()[1].snippet, "two\nthree")
@@ -185,8 +207,7 @@ describe("a selection", function()
 
   it("that is linewise makes a line comment", function()
     vim.api.nvim_win_set_cursor(0, { 3, 4 })
-    select("V")
-    vim.cmd("'<,'>Comment")
+    comment_selection("V")
     expect.equality(lines_title(), " spans.md [line 3] ")
     helpers.write("whole line")
     expect.equality(views.anchored()[1].start_col, nil)
@@ -203,9 +224,8 @@ describe("a long title", function()
     columns = vim.o.columns
     vim.cmd.file(("a-very-long-name"):rep(6) .. ".md")
     vim.api.nvim_win_set_cursor(0, { 1, 4 })
-    select("viw")
     vim.o.columns = 60
-    vim.cmd("'<,'>Comment")
+    comment_selection("viw")
   end)
 
   after_each(function()

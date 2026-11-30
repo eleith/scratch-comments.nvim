@@ -25,19 +25,32 @@ local function find_anchor(bufnr, start_line, end_line, start_col, end_col)
   end)
 end
 
----@param start_line integer
----@param end_line integer
----@return integer? start_col
----@return integer? end_col
-local function selected_columns(start_line, end_line)
-  local from, to = vim.fn.getpos("'<"), vim.fn.getpos("'>")
-  if vim.fn.visualmode() ~= "v" or from[2] ~= start_line or to[2] ~= end_line then
-    return nil, nil
+---@param first integer
+---@param last integer
+---@return ScratchLocation
+local function line_range(first, last)
+  return { start_line = math.min(first, last), end_line = math.max(first, last) }
+end
+
+---@param mode string active Visual mode
+---@return ScratchLocation
+local function visual_range(mode)
+  local from, to = vim.fn.getpos("v"), vim.fn.getpos(".")
+  if mode ~= "v" then
+    return line_range(from[2], to[2]) -- Linewise and blockwise selections use whole lines.
   end
-  local last_line = vim.fn.getline(end_line)
-  local last = math.min(to[3], #last_line)
-  local end_col = last == 0 and 0 or last + vim.str_utf_end(last_line, last)
-  return from[3] - 1, end_col
+
+  -- Respect 'selection' and distinguish end-of-line from column zero.
+  local region = vim.fn.getregionpos(from, to, { eol = true })
+  local first, last = region[1][1], region[#region][2]
+  local last_line = vim.fn.getline(last[2])
+  local col = math.min(last[3], #last_line)
+  return {
+    start_line = first[2],
+    end_line = last[2],
+    start_col = math.max(0, first[3] - 1),
+    end_col = col == 0 and 0 or col + vim.str_utf_end(last_line, col),
+  }
 end
 
 ---@param id string
@@ -142,10 +155,8 @@ local function edit_new(bufnr, file_path, where)
   }, record)
 end
 
----@param start_line integer
----@param end_line integer
----@param use_selection? boolean
-function M.comment(start_line, end_line, use_selection)
+---@param where ScratchLocation
+local function comment_at(where)
   local bufnr = vim.api.nvim_get_current_buf()
   if window.is_card_buffer(bufnr) then
     notify.warn("Open comments from a source buffer or the comment list")
@@ -163,15 +174,6 @@ function M.comment(start_line, end_line, use_selection)
     return
   end
 
-  ---@type ScratchLocation
-  local where = {
-    start_line = math.min(start_line, end_line),
-    end_line = math.max(start_line, end_line),
-  }
-  if use_selection then
-    where.start_col, where.end_col = selected_columns(where.start_line, where.end_line)
-  end
-
   local existing =
     find_anchor(bufnr, where.start_line, where.end_line, where.start_col, where.end_col)
   if existing then
@@ -182,6 +184,24 @@ function M.comment(start_line, end_line, use_selection)
   end
 
   edit_new(bufnr, name, where)
+end
+
+---@param start_line integer
+---@param end_line integer
+function M.comment(start_line, end_line)
+  comment_at(line_range(start_line, end_line))
+end
+
+---@return boolean handled whether there was an active Visual selection
+function M.comment_selection()
+  local mode = vim.fn.mode()
+  if mode ~= "v" and mode ~= "V" and mode ~= "\22" then
+    return false
+  end
+  local where = visual_range(mode)
+  vim.cmd("normal! \27")
+  comment_at(where)
+  return true
 end
 
 ---@param on? boolean

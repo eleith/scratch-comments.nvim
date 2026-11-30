@@ -10,8 +10,12 @@ end
 local command = vim.api.nvim_create_user_command
 
 command("Comment", function(ctx)
-  require("scratch_comments.actions").comment(ctx.line1, ctx.line2, ctx.range == 2)
-end, { range = true, desc = "Add or edit a source comment, or edit the selected quickfix comment" })
+  local actions = require("scratch_comments.actions")
+  if ctx.range == 0 and actions.comment_selection() then
+    return
+  end
+  actions.comment(ctx.line1, ctx.line2)
+end, { range = true, desc = "Add or edit a Scratch Comment" })
 
 command("CommentDelete", function()
   scratch().delete()

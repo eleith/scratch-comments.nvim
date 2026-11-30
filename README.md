@@ -46,13 +46,8 @@ comment on the current line:
 :Comment
 ```
 
-comment on a range, or select text and type `:Comment`. select whole lines to
-comment on them, or just a word or phrase to comment on only that:
-
-```vim
-:12,16Comment
-:'<,'>Comment
-```
+use `:12,16Comment` for a range of whole lines. to comment on a word or
+phrase, select it and use the [visual mapping](#mappings) below.
 
 a window opens over the file, with the lines you're commenting on
 at the top and your comment below. a new comment opens in insert mode, and the
@@ -83,7 +78,7 @@ it, pipe it to a command, or edit it:
 
 | Command | Does |
 | --- | --- |
-| `:Comment` | Add or edit a comment in a file; in the built-in comment list, open the cursor row's card |
+| `:[range]Comment` | Comment on whole lines or the active selection; in the built-in comment list, open the cursor row's card |
 | `:CommentList [filter]` | Put comments in the quickfix list and open it, fuzzy matching `filter` |
 | `:CommentDelete` | Delete the cursor row in the built-in quickfix list, or the open card elsewhere |
 | `:CommentExport[!] [format]` | Copy all comments to the clipboard as `markdown` (default) or `json`. `!` opens them in a scratch buffer |
@@ -96,7 +91,7 @@ add your own, for example:
 
 ```lua
 vim.keymap.set("n", "<leader>ca", "<Cmd>Comment<CR>", { desc = "Comment on line" })
-vim.keymap.set("x", "<leader>ca", ":Comment<CR>", { desc = "Comment on selection" })
+vim.keymap.set("x", "<leader>ca", "<Cmd>Comment<CR>", { desc = "Comment on selection" })
 vim.keymap.set("n", "<leader>cl", "<Cmd>CommentList<CR>", { desc = "List comments" })
 vim.keymap.set("n", "<leader>cx", "<Cmd>CommentExport<CR>", { desc = "Copy comments" })
 ```

@@ -29,15 +29,14 @@ Requires Neovim 0.12 or newer.
 2. COMMANDS                                       *scratch-comments-commands*
 
                                                                     *:Comment*
-:[range]Comment         Comment on the current line, or on [range]. To comment
-                        on a selection, select it and type ":Comment", which
-                        gives ":'<,'>Comment". A characterwise selection
-                        (|v|) comments on just the selected text. A linewise
-                        one (|V|) comments on whole lines. If that exact text
-                        already has a comment, open it for editing instead of
-                        adding a duplicate. In the built-in quickfix list
-                        opened by |:CommentList|, open the comment under the
-                        cursor for editing without jumping to its source.
+:[range]Comment         Comment on the current line or a range of whole lines.
+                        A Visual mapping using <Cmd>Comment<CR> comments on
+                        the active selection. Characterwise (|v|) selections
+                        use just the selected text; linewise (|V|) and
+                        blockwise (|CTRL-V|) selections use whole lines.
+                        See |scratch-comments-api| for a mapping example.
+                        In the built-in quickfix list opened by |:CommentList|,
+                        edit the comment under the cursor without jumping.
 
                         A window opens over the file: the lines
                         you are commenting on at the top, your comment below.
@@ -172,7 +171,7 @@ needs 'termguicolors'. For a different dim, or none: >lua
 <
 Example mappings: >lua
     vim.keymap.set("n", "<leader>ca", "<Cmd>Comment<CR>")
-    vim.keymap.set("x", "<leader>ca", ":Comment<CR>")
+    vim.keymap.set("x", "<leader>ca", "<Cmd>Comment<CR>")
     vim.keymap.set("n", "<leader>cl", "<Cmd>CommentList<CR>")
     vim.keymap.set("n", "<leader>cx", "<Cmd>CommentExport<CR>")
 <

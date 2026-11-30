@@ -24,6 +24,8 @@
 - Simplify quickfix setup and remove unused test helpers and redundant tests.
 - Share card layout code between resizing and moving to another split.
 - Simplify delayed quickfix jumps by using the existing source reattachment callback.
+- `:Comment` ranges use whole lines. For exact Visual selections, use
+  `<Cmd>Comment<CR>` instead of `:Comment<CR>` in your Visual mapping.
 
 ## [0.1.0] - 2026-09-30
 
