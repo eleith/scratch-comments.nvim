@@ -1,5 +1,3 @@
-local notify = require("scratch_comments.ui.notify")
-
 local M = {}
 
 ---@param text string
@@ -39,11 +37,6 @@ end
 ---@param views ScratchCommentView[]
 ---@param orphans ScratchComment[]
 function M.list(views, orphans)
-  if #views + #orphans == 0 then
-    notify.info("No comments")
-    return
-  end
-
   vim.fn.setqflist({}, " ", { title = "Comments", items = M.items(views, orphans) })
   local id = vim.fn.getqflist({ id = 0 }).id
   vim.cmd.copen()

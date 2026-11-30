@@ -430,9 +430,6 @@ function M.open(filter)
     return false
   end
   list_id = quickfix.list(anchored, orphans)
-  if not list_id then
-    return
-  end
   list_bufnr = vim.api.nvim_get_current_buf()
   list_win = vim.api.nvim_get_current_win()
   list_tab = vim.api.nvim_get_current_tabpage()

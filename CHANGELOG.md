@@ -17,6 +17,10 @@
 - Fall back to filesystem lookup when Git cannot start.
 - Remove stale quickfix entries when clearing comments without touching other lists.
 
+### Changed
+
+- Simplify quickfix setup and remove unused test helpers and redundant tests.
+
 ## [0.1.0] - 2026-09-30
 
 - First tagged release.
