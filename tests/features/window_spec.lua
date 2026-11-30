@@ -139,7 +139,8 @@ describe("the comment window", function()
     expect.equality(config.width <= vim.api.nvim_win_get_width(record.source_win), true)
   end)
 
-  it("keeps unsaved edits when the source window closes", function()
+  it("moves the whole card and keeps unsaved edits when the source window closes", function()
+    local floats = helpers.every_float()
     local record = assert(require("scratch_comments.ui.window").current())
     ---@cast record { comment_win: integer, source_win: integer }
     local comment_buf = vim.api.nvim_win_get_buf(record.comment_win)
@@ -153,6 +154,9 @@ describe("the comment window", function()
     local parent = assert(vim.api.nvim_win_get_config(record.comment_win).win)
     expect.equality(vim.api.nvim_win_is_valid(parent), true)
     expect.no_equality(vim.bo[vim.api.nvim_win_get_buf(parent)].buftype, "quickfix")
+    for _, win in ipairs(floats) do
+      expect.equality(vim.api.nvim_win_get_config(win).win, parent)
+    end
   end)
 
   it("closes a clean card if its source window was the last file pane", function()

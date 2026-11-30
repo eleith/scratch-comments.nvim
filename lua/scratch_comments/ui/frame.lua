@@ -189,6 +189,13 @@ function M.open(frame, parent)
     return true
   end
 
+  local function relayout()
+    backdrop.resize(dim, parent)
+    local context_config, comment_config = placement(layout())
+    vim.api.nvim_win_set_config(context_win, context_config)
+    vim.api.nvim_win_set_config(comment_win, comment_config)
+  end
+
   local function watch_parent()
     vim.api.nvim_create_autocmd("WinClosed", {
       group = group,
@@ -235,10 +242,7 @@ function M.open(frame, parent)
           end
           if replacement then
             parent = replacement
-            backdrop.resize(dim, parent)
-            local context_next, comment_next = placement(layout())
-            vim.api.nvim_win_set_config(context_win, context_next)
-            vim.api.nvim_win_set_config(comment_win, comment_next)
+            relayout()
             watch_parent()
           end
         end)
@@ -260,10 +264,7 @@ function M.open(frame, parent)
       if not vim.api.nvim_win_is_valid(parent) then
         return
       end
-      backdrop.resize(dim, parent)
-      local context_resized, comment_resized = placement(layout())
-      vim.api.nvim_win_set_config(context_win, context_resized)
-      vim.api.nvim_win_set_config(comment_win, comment_resized)
+      relayout()
     end,
   })
 
