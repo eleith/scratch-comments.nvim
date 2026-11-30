@@ -34,6 +34,33 @@ describe(":CommentDelete", function()
     expect.equality(vim.api.nvim_win_is_valid(qf_win), false)
   end)
 
+  it("keeps a replacement card opened while refreshing the list", function()
+    vim.cmd.CommentList("on one to three")
+    local qf_win = vim.api.nvim_get_current_win()
+    vim.cmd("wincmd p")
+    local source_win = vim.api.nvim_get_current_win()
+    local source = vim.api.nvim_get_current_buf()
+    vim.cmd("1,3Comment")
+    vim.api.nvim_create_autocmd("WinClosed", {
+      pattern = tostring(qf_win),
+      once = true,
+      callback = function()
+        vim.api.nvim_win_call(source_win, function()
+          vim.cmd("2Comment")
+        end)
+      end,
+    })
+
+    vim.cmd.CommentDelete()
+    expect.equality(#store.all(), 1)
+    local replacement = assert(require("scratch_comments.ui.window").current())
+    expect.equality(#helpers.floats(), 2)
+    vim.bo[source].buftype = "nowrite" -- A stray write must not touch the source file.
+    vim.api.nvim_set_current_win(assert(replacement.comment_win))
+    helpers.write("on two")
+    expect.equality(views.anchored()[2].snippet, "two")
+  end)
+
   it("deletes the focused card by its ID", function()
     vim.cmd.Comment()
     vim.cmd.CommentDelete()
@@ -66,6 +93,34 @@ describe(":CommentDelete", function()
     expect.equality(vim.bo[vim.api.nvim_win_get_buf(card_win)].modified, true)
     vim.api.nvim_set_current_win(card_win)
     vim.cmd("q!")
+  end)
+
+  it("honors the draft when deleting a row whose card displays another buffer", function()
+    local qf_win = vim.api.nvim_get_current_win()
+    vim.cmd.Comment()
+    local card_win = vim.api.nvim_get_current_win()
+    local draft = vim.api.nvim_get_current_buf()
+    vim.api.nvim_buf_set_lines(draft, 0, -1, false, { "keep this draft" })
+    vim.bo[draft].bufhidden = "hide"
+    vim.cmd.enew()
+    vim.api.nvim_set_current_win(qf_win)
+
+    vim.cmd.CommentDelete()
+    expect.equality(#store.all(), 2)
+    expect.equality(vim.bo[draft].modified, true)
+
+    vim.api.nvim_set_current_win(card_win)
+    vim.api.nvim_win_set_buf(card_win, draft)
+    vim.cmd.write()
+    expect.equality(views.anchored()[1].comment, "keep this draft")
+    vim.bo[draft].bufhidden = "wipe"
+    vim.cmd.enew()
+    vim.api.nvim_set_current_win(qf_win)
+
+    vim.cmd.CommentDelete()
+    expect.equality(#store.all(), 1)
+    expect.equality(#helpers.every_float(), 0)
+    expect.equality(vim.api.nvim_get_current_win(), qf_win)
   end)
 
   it("keeps quickfix focus when invoked there while an editor is open", function()
@@ -152,9 +207,36 @@ describe("saving an empty comment", function()
 end)
 
 describe(":CommentClear", function()
-  it("removes every comment and its marks", function()
+  it("does not remove the comment under a dirty card", function()
+    vim.cmd.Comment()
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "unsaved" })
+    vim.cmd.CommentClear()
+    expect.equality(#store.all(), 2)
+    expect.equality(vim.bo.modified, true)
+    expect.equality(helpers.notified()[#helpers.notified()], "Save or discard the comment first")
+    vim.cmd("wq")
+    expect.equality(views.anchored()[1].comment, "unsaved")
+  end)
+
+  it("clears comments and marks even if a close hook tries to reopen a card", function()
     local source = assert(views.anchored()[1].bufnr)
-    vim.cmd("CommentClear")
+    vim.cmd.Comment()
+    local card_win = vim.api.nvim_get_current_win()
+    local source_win = assert(vim.api.nvim_win_get_config(card_win).win)
+    vim.api.nvim_create_autocmd("WinClosed", {
+      pattern = tostring(card_win),
+      once = true,
+      callback = function()
+        vim.api.nvim_win_call(source_win, function()
+          vim.cmd("1,3Comment")
+        end)
+      end,
+    })
+
+    vim.cmd.CommentClear()
+    vim.wait(0)
+    expect.equality(#helpers.every_float(), 0)
+    expect.equality(vim.api.nvim_get_current_win(), source_win)
     local namespace = vim.api.nvim_get_namespaces().scratch_comments
     expect.equality(#store.all(), 0)
     expect.equality(#vim.api.nvim_buf_get_extmarks(source, namespace, 0, -1, {}), 0)

@@ -2,6 +2,7 @@ local helpers = require("helpers")
 local scratch = require("scratch_comments")
 local views = require("scratch_comments.model.views")
 local store = require("scratch_comments.model.store")
+local window = require("scratch_comments.ui.window")
 local expect = MiniTest.expect
 
 before_each(function()
@@ -124,6 +125,111 @@ describe("the comment window", function()
     vim.cmd("q!")
     expect.equality(#helpers.floats(), 0)
     expect.equality(#store.all(), 0)
+  end)
+end)
+
+describe("opening a second card", function()
+  it("replaces a clean card when opened from another split", function()
+    local source_win = vim.api.nvim_get_current_win()
+    vim.cmd.vsplit()
+    local other_win = vim.api.nvim_get_current_win()
+    vim.api.nvim_set_current_win(source_win)
+    vim.cmd("1Comment")
+    local first_card = vim.api.nvim_get_current_win()
+
+    vim.api.nvim_set_current_win(other_win)
+    vim.cmd("2Comment")
+    expect.equality(vim.api.nvim_win_is_valid(first_card), false)
+    expect.equality(#helpers.floats(), 2)
+    helpers.write("on two")
+    expect.equality(views.anchored()[1].snippet, "two")
+  end)
+
+  it("keeps only the requested card when a close autocmd tries to open another", function()
+    local source_win = vim.api.nvim_get_current_win()
+    vim.cmd("1Comment")
+    local first_card = vim.api.nvim_get_current_win()
+    vim.api.nvim_set_current_win(source_win)
+    vim.api.nvim_create_autocmd("WinClosed", {
+      pattern = tostring(first_card),
+      once = true,
+      callback = function()
+        vim.cmd("3Comment")
+      end,
+    })
+
+    vim.cmd("2Comment")
+    expect.equality(#helpers.every_float(), 3) -- two panes and one backdrop
+    helpers.write("on two")
+    expect.equality(views.anchored()[1].snippet, "two")
+  end)
+
+  it("replaces the whole frame even when close autocmds do not run", function()
+    local source_win = vim.api.nvim_get_current_win()
+    vim.cmd("1Comment")
+    vim.api.nvim_set_current_win(source_win)
+    vim.api.nvim_create_autocmd("User", {
+      pattern = "ScratchCommentsTestReplaceCard",
+      once = true,
+      callback = function()
+        vim.cmd("2Comment")
+      end,
+    })
+
+    vim.api.nvim_exec_autocmds("User", { pattern = "ScratchCommentsTestReplaceCard" })
+    expect.equality(#helpers.every_float(), 3)
+    helpers.write("on two")
+    expect.equality(views.anchored()[1].snippet, "two")
+  end)
+
+  it("closes the old frame after its editor displays a different buffer", function()
+    local source_win = vim.api.nvim_get_current_win()
+    vim.cmd("1Comment")
+    local first_card = vim.api.nvim_get_current_win()
+    vim.cmd.enew()
+    vim.api.nvim_set_current_win(source_win)
+
+    vim.cmd("2Comment")
+    expect.equality(vim.api.nvim_win_is_valid(first_card), false)
+    expect.equality(#helpers.every_float(), 3)
+  end)
+
+  it("keeps a dirty card when opening a comment from another tab", function()
+    local source_win = vim.api.nvim_get_current_win()
+    vim.cmd("tab split")
+    local other_win = vim.api.nvim_get_current_win()
+    vim.api.nvim_set_current_win(source_win)
+    vim.cmd("1Comment")
+    local first_card = vim.api.nvim_get_current_win()
+    local draft = vim.api.nvim_get_current_buf()
+    vim.api.nvim_buf_set_lines(draft, 0, -1, false, { "keep this draft" })
+
+    vim.api.nvim_set_current_win(other_win)
+    scratch.add(2)
+    expect.equality(vim.api.nvim_get_current_win(), other_win)
+    expect.equality(helpers.notified(), { "Save or discard the comment first" })
+    expect.equality(assert(window.current()).comment_win, first_card)
+    expect.equality(vim.bo[draft].modified, true)
+    expect.equality(#helpers.floats(), 2)
+
+    vim.api.nvim_set_current_win(first_card)
+    vim.cmd("wq")
+    expect.equality(views.anchored()[1].comment, "keep this draft")
+    vim.cmd.tabonly()
+  end)
+
+  it("rejects attempts to comment on its own panes", function()
+    vim.cmd.Comment()
+    local context_win, comment_win = helpers.panes()
+    vim.cmd.Comment()
+    vim.api.nvim_set_current_win(context_win)
+    vim.cmd.Comment()
+    expect.equality(assert(window.current()).comment_win, comment_win)
+    expect.equality(vim.api.nvim_get_current_win(), context_win)
+    expect.equality(helpers.notified(), {
+      "Open comments from a source buffer or the comment list",
+      "Open comments from a source buffer or the comment list",
+    })
   end)
 end)
 

@@ -23,8 +23,26 @@ local mode_names = {
 ---@field on_close? fun()
 ---@field on_saved? fun()
 
----@type ScratchCommentWindow?
+---@type { record: ScratchCommentWindow, panes: ScratchFramePanes }?
 local current
+local changing_card = false
+
+-- Opening or closing a frame can synchronously run user autocmds.
+---@generic T
+---@param change fun(): T
+---@return T?
+local function transition(change)
+  if changing_card then
+    return nil
+  end
+  changing_card = true
+  local ok, result = pcall(change)
+  changing_card = false
+  if not ok then
+    error(result, 0)
+  end
+  return result
+end
 
 -- A quickfix row with no source location still edits in the file area, while
 -- closing its card returns focus to the list.
@@ -66,12 +84,33 @@ local function editing_window(record)
   return vim.api.nvim_get_current_win()
 end
 
+-- Close the owned frame even if its editor window now shows another buffer.
+---@param restore_focus? boolean
+local function dismiss(restore_focus)
+  if not current then
+    return true
+  end
+  local record, panes = current.record, current.panes
+  if restore_focus then
+    return panes.close()
+  end
+  -- A command replacing the card (e.g. :CommentExport!) owns the next focus.
+  local on_close = record.on_close
+  record.on_close = nil
+  local closed = panes.close()
+  if not closed then
+    record.on_close = on_close
+  end
+  return closed
+end
+
 ---@param spec ScratchFrame
 ---@param record ScratchCommentWindow
-function M.open(spec, record)
+---@return integer? comment_win
+local function open_card(spec, record)
   local save = assert(spec.on_save)
   spec.on_close = function()
-    if current and current.comment_win == record.comment_win then
+    if current and current.record == record then
       current = nil
     end
     if record.on_close then
@@ -85,12 +124,12 @@ function M.open(spec, record)
   spec.comment_name = source_name .. ":" .. record.line .. " [comment]"
   local parent = editing_window(record)
   if not parent then
-    return
+    return nil
   end
   local panes = frame.open(spec, parent)
   local comment_win, comment_buf = panes.comment_win, panes.comment_buf
   record.comment_win = comment_win
-  current = record
+  current = { record = record, panes = panes }
 
   local function show_mode()
     if vim.api.nvim_win_is_valid(comment_win) then
@@ -108,11 +147,9 @@ function M.open(spec, record)
 
   for _, buf in ipairs({ comment_buf, panes.context_buf }) do
     vim.keymap.set("n", "<Esc>", function()
-      if vim.bo[comment_buf].modified then
+      if not transition(panes.close) then
         notify.warn("Save with :w, or discard with :q!")
-        return
       end
-      pcall(vim.api.nvim_win_close, comment_win, true)
     end, { buffer = buf, desc = "Close the comment window" })
   end
 
@@ -135,37 +172,47 @@ function M.open(spec, record)
       end
       if result == "deleted" then
         vim.schedule(function()
-          if vim.api.nvim_win_is_valid(comment_win) then
-            vim.api.nvim_win_close(comment_win, true)
-          end
+          transition(panes.close)
         end)
       end
     end,
   })
+  return comment_win
 end
 
--- Closes the open comment window, unless it has unsaved changes.
+---@param spec ScratchFrame
+---@param record ScratchCommentWindow
+---@return integer? comment_win
+function M.open(spec, record)
+  return transition(function()
+    if not dismiss() then
+      notify.warn("Save or discard the comment first")
+      return nil
+    end
+    return open_card(spec, record)
+  end)
+end
+
+---@param restore_focus? boolean return focus to the original window on close
 ---@return boolean closed
-function M.close()
-  local open = M.current()
-  if not open then
-    return true
-  end
-  if vim.bo[vim.api.nvim_win_get_buf(open.comment_win)].modified then
-    return false
-  end
-  -- A command replacing the card (e.g. :CommentExport!) owns the next focus.
-  -- Only a user closing the card should return to its source or list.
-  open.on_close = nil
-  pcall(vim.api.nvim_win_close, open.comment_win, true)
-  return true
+function M.close(restore_focus)
+  return transition(function()
+    return dismiss(restore_focus)
+  end) == true
 end
 
----@return ScratchCommentWindow? window the open comment window, if any
+---@return ScratchCommentWindow? window the owned card, even if its editor displays another buffer
 function M.current()
-  if current and vim.api.nvim_win_is_valid(current.comment_win) then
-    return current
+  if current and vim.api.nvim_win_is_valid(current.panes.comment_win) then
+    return current.record
   end
+end
+
+---@param bufnr integer
+---@return boolean
+function M.is_card_buffer(bufnr)
+  local panes = current and current.panes
+  return panes ~= nil and (bufnr == panes.comment_buf or bufnr == panes.context_buf)
 end
 
 return M

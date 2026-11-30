@@ -314,15 +314,11 @@ function M.edit_selected()
     notify.warn("This comment is gone")
     return true
   end
-  if not window.close() then
-    notify.warn("Save or discard the comment first")
-    return true
-  end
   local qf_win = vim.api.nvim_get_current_win()
   local tab = vim.api.nvim_get_current_tabpage()
   local expected_id = list_id
   local parent_win
-  actions.show(entry, qf_win, function()
+  local comment_win = actions.show(entry, qf_win, function()
     vim.schedule(function()
       local focused = vim.api.nvim_get_current_win()
       if
@@ -336,9 +332,8 @@ function M.edit_selected()
   end, function()
     refresh(id, index, expected_id)
   end)
-  local open = window.current()
-  if open and open.id == id then
-    parent_win = vim.api.nvim_win_get_config(open.comment_win).win
+  if comment_win then
+    parent_win = vim.api.nvim_win_get_config(comment_win).win
   end
   return true
 end
@@ -362,13 +357,14 @@ function M.delete_selected()
     notify.warn(index and "This comment is gone" or "No comment card open")
     return
   end
-  if open and open.id == id and vim.bo[vim.api.nvim_win_get_buf(open.comment_win)].modified then
-    notify.warn("Save or discard the comment first")
-    return
-  end
   local comment = by_id(id)
   if not comment then
     notify.warn("This comment is gone")
+    return
+  end
+  -- Refreshing quickfix can run hooks that open another card.
+  if open and open.id == id and not window.close(index == nil) then
+    notify.warn("Save or discard the comment first")
     return
   end
   comments.delete(comment)
@@ -378,18 +374,10 @@ function M.delete_selected()
   elseif open and open.on_saved then
     open.on_saved()
   end
-  if open and open.id == id then
-    if index then
-      -- A command run from the list should leave focus there.
-      window.close()
-    else
-      vim.api.nvim_win_close(open.comment_win, true)
-    end
-  end
 end
 
 local function escape()
-  if window.current() and not window.close() then
+  if not window.close() then
     notify.warn("Save with :w, or discard with :q!")
   end
 end

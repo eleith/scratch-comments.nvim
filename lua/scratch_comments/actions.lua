@@ -65,6 +65,7 @@ end
 ---@param source_win integer
 ---@param on_close? fun()
 ---@param on_saved? fun()
+---@return integer? comment_win
 function M.show(view, source_win, on_close, on_saved)
   local frame
   if view.start_line then
@@ -75,7 +76,7 @@ function M.show(view, source_win, on_close, on_saved)
   frame.on_save = function(text)
     return save_existing(view.id, text)
   end
-  window.open(frame, {
+  return window.open(frame, {
     id = view.id,
     bufnr = view.bufnr,
     source_name = view.source_name,
@@ -141,6 +142,10 @@ end
 ---@param use_selection? boolean
 function M.comment(start_line, end_line, use_selection)
   local bufnr = vim.api.nvim_get_current_buf()
+  if window.is_card_buffer(bufnr) then
+    notify.warn("Open comments from a source buffer or the comment list")
+    return
+  end
   if vim.bo[bufnr].buftype == "quickfix" then
     if not require("scratch_comments.list").edit_selected() then
       notify.warn("Not a Scratch Comments list")
@@ -183,6 +188,10 @@ function M.toggle(on)
 end
 
 function M.clear()
+  if not window.close() then
+    notify.warn("Save or discard the comment first")
+    return
+  end
   comments.clear()
   notify.info("Cleared comments")
 end

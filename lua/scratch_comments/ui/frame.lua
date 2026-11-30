@@ -34,6 +34,7 @@ end
 ---@field comment_win integer
 ---@field comment_buf integer
 ---@field backdrop_win? integer
+---@field close fun(): boolean closes the frame unless it contains unsaved edits
 
 -- Two stacked floats, centered: the commented lines above, the comment below.
 ---@param frame ScratchFrame
@@ -155,6 +156,39 @@ function M.open(frame, parent)
 
   local group = vim.api.nvim_create_augroup("scratch_comments_frame_" .. comment_win, {})
   local tab = vim.api.nvim_win_get_tabpage(parent)
+  local closed = false
+  local function teardown()
+    if closed then
+      return
+    end
+    closed = true
+    vim.api.nvim_del_augroup_by_id(group)
+    pcall(vim.api.nvim_win_close, context_win, true)
+    backdrop.close(dim)
+    if frame.on_close then
+      frame.on_close()
+    end
+  end
+
+  local function modified()
+    return vim.api.nvim_buf_is_valid(comment_buf) and vim.bo[comment_buf].modified
+  end
+
+  local function close()
+    if modified() then
+      return false
+    end
+    if vim.api.nvim_win_is_valid(comment_win) then
+      pcall(vim.api.nvim_win_close, comment_win, false)
+      if vim.api.nvim_win_is_valid(comment_win) then
+        return false
+      end
+    end
+    -- WinClosed can be suppressed or interrupted by a failing autocmd.
+    teardown()
+    return true
+  end
+
   local function watch_parent()
     vim.api.nvim_create_autocmd("WinClosed", {
       group = group,
@@ -186,8 +220,7 @@ function M.open(frame, parent)
           end
           local replacement = file_win or other_win
           if not replacement and qf_win then
-            if not vim.bo[comment_buf].modified then
-              vim.api.nvim_win_close(comment_win, true)
+            if close() then
               return
             end
             -- Preserve unsaved text even if the editor cannot make a split.
@@ -216,11 +249,12 @@ function M.open(frame, parent)
   vim.api.nvim_create_autocmd({ "VimResized", "WinResized" }, {
     group = group,
     callback = function()
-      if
-        not (vim.api.nvim_win_is_valid(context_win) and vim.api.nvim_win_is_valid(comment_win))
-      then
+      if not vim.api.nvim_win_is_valid(comment_win) then
+        teardown()
+        return
+      end
+      if not vim.api.nvim_win_is_valid(context_win) then
         backdrop.close(dim)
-        pcall(vim.api.nvim_del_augroup_by_id, group)
         return
       end
       if not vim.api.nvim_win_is_valid(parent) then
@@ -234,23 +268,16 @@ function M.open(frame, parent)
   })
 
   vim.api.nvim_create_autocmd("WinClosed", {
+    group = group,
     pattern = tostring(comment_win),
-    once = true,
-    callback = function()
-      pcall(vim.api.nvim_win_close, context_win, true)
-      backdrop.close(dim)
-      pcall(vim.api.nvim_del_augroup_by_id, group)
-      if frame.on_close then
-        frame.on_close()
-      end
-    end,
+    callback = teardown,
   })
   vim.api.nvim_create_autocmd("WinClosed", {
+    group = group,
     pattern = tostring(context_win),
     once = true,
     callback = function()
-      -- Not forced, so an unsaved comment stays open instead of being lost.
-      pcall(vim.api.nvim_win_close, comment_win, false)
+      close()
     end,
   })
 
@@ -260,6 +287,7 @@ function M.open(frame, parent)
     comment_win = comment_win,
     comment_buf = comment_buf,
     backdrop_win = dim,
+    close = close,
   }
   return panes
 end

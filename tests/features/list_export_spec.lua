@@ -952,6 +952,18 @@ describe("quickfix navigation", function()
     expect.equality(vim.api.nvim_win_get_buf(config.win), source)
   end)
 
+  it("dismisses a card on <Esc> after its editor buffer is replaced", function()
+    vim.cmd.CommentList()
+    local qf_win = vim.api.nvim_get_current_win()
+    vim.cmd.Comment()
+    vim.cmd.enew()
+    vim.api.nvim_set_current_win(qf_win)
+
+    vim.cmd([[execute "normal \<Esc>"]])
+    expect.equality(#helpers.every_float(), 0)
+    expect.equality(vim.api.nvim_get_current_win(), qf_win)
+  end)
+
   it("has nothing to dismiss on <Esc> before opening a card", function()
     vim.cmd.CommentList()
     vim.cmd([[execute "normal \<Esc>"]])
