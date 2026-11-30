@@ -20,6 +20,20 @@ describe(":Comment", function()
     expect.equality(views.anchored()[1].comment, "first comment")
   end)
 
+  it("saves a draft after browsing the source without editing it", function()
+    vim.cmd.vsplit()
+    local source_win = vim.api.nvim_get_current_win()
+    vim.cmd("2Comment")
+    local card_win = vim.api.nvim_get_current_win()
+    vim.api.nvim_set_current_win(source_win)
+    vim.api.nvim_win_set_cursor(source_win, { 4, 0 })
+    vim.api.nvim_set_current_win(card_win)
+    helpers.write("on two")
+
+    local saved = views.anchored()[1]
+    expect.equality({ saved.start_line, saved.snippet, saved.comment }, { 2, "two", "on two" })
+  end)
+
   it("opens an existing comment on the exact range for editing", function()
     vim.cmd("Comment")
     helpers.write("first comment")
@@ -269,6 +283,21 @@ describe("a rejected comment write", function()
       expect.equality(vim.api.nvim_win_is_valid(card_win), false)
     end)
   end
+
+  it("keeps a draft instead of saving it to a stale source range", function()
+    local source = vim.api.nvim_get_current_buf()
+    local source_win = vim.api.nvim_get_current_win()
+    vim.cmd("2Comment")
+    local card_win = vim.api.nvim_get_current_win()
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "on two" })
+
+    vim.api.nvim_set_current_win(source_win)
+    vim.api.nvim_buf_set_lines(source, 0, 0, false, { "inserted" })
+    vim.api.nvim_set_current_win(card_win)
+
+    expect_rejected_write("wq", "The comment source changed")
+    expect.equality(#store.all(), 0)
+  end)
 
   it("keeps an edit when the saved comment is gone", function()
     vim.cmd.Comment()

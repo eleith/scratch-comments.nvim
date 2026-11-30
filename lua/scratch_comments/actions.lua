@@ -93,6 +93,7 @@ end
 ---@param file_path string
 ---@param where ScratchLocation
 local function edit_new(bufnr, file_path, where)
+  local source_tick = vim.api.nvim_buf_get_changedtick(bufnr)
   local relative_path = paths.is_uri(file_path) and file_path
     or paths.relative_path(paths.git_root(file_path), file_path)
   ---@type ScratchComment?
@@ -122,6 +123,9 @@ local function edit_new(bufnr, file_path, where)
       end
       if not vim.api.nvim_buf_is_loaded(bufnr) then
         return nil, "The comment source is no longer loaded"
+      end
+      if vim.api.nvim_buf_get_changedtick(bufnr) ~= source_tick then
+        return nil, "The comment source changed. Copy draft, :q!, reopen."
       end
       added = comments.add({
         bufnr = bufnr,

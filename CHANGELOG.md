@@ -8,6 +8,8 @@
   was unloaded or wiped, or because the comment being edited was deleted.
 - Keep only one comment card open. Save or discard unsaved edits before opening
   another card or clearing comments.
+- Keep a draft open and reject its first save if the source was edited,
+  reloaded, or saved with pending changes.
 
 ## [0.1.0] - 2026-09-30
 
