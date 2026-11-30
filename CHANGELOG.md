@@ -21,6 +21,7 @@
 
 - Simplify quickfix setup and remove unused test helpers and redundant tests.
 - Share card layout code between resizing and moving to another split.
+- Simplify delayed quickfix jumps by using the existing source reattachment callback.
 
 ## [0.1.0] - 2026-09-30
 

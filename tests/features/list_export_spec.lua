@@ -568,36 +568,30 @@ describe("the comment list manager", function()
   end)
 
   it("doesn't move the source cursor after leaving an asynchronous jump", function()
-    local url = "review-test:///late-cursor.lua"
-    local pending
-    vim.api.nvim_create_autocmd("BufReadCmd", {
-      pattern = "review-test:///*",
-      once = true,
-      callback = function(args)
-        pending = args.buf
-      end,
-    })
-    vim.cmd.enew()
-    vim.api.nvim_buf_set_name(0, url)
-    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "first", "second" })
-    vim.bo.bufhidden = "wipe"
-    vim.cmd("2Comment")
-    helpers.write("late")
-    vim.cmd("enew!")
-    vim.cmd.CommentList()
-    local qf_win = vim.api.nvim_get_current_win()
-    local index = vim.iter(vim.fn.getqflist()):enumerate():find(function(_, item)
-      return item.user_data.scratch_comments_id == store.all()[#store.all()].id
-    end)
-    vim.api.nvim_win_set_cursor(0, { index, 0 })
-    vim.cmd("normal \r")
-    local editor_win = vim.api.nvim_get_current_win()
-    local source_win = vim.fn.bufwinid(url)
+    local pending, qf_win = jump_to_pending_source("review-test:///late-cursor.lua")
+    local source_win = vim.api.nvim_get_current_win()
     vim.api.nvim_win_set_cursor(source_win, { 1, 0 })
     vim.api.nvim_set_current_win(qf_win)
-    vim.api.nvim_set_current_win(editor_win)
+    vim.api.nvim_set_current_win(source_win)
     vim.api.nvim_buf_set_lines(pending, 0, -1, false, { "first", "second" })
     vim.wait(0)
+    expect.equality(helpers.sign_at(2), "│")
+    expect.equality(vim.api.nvim_win_get_cursor(source_win)[1], 1)
+  end)
+
+  it("doesn't move the cursor after switching buffers during a delayed jump", function()
+    local pending = jump_to_pending_source("review-test:///switched-buffer.lua")
+    local source_win = vim.api.nvim_get_current_win()
+    vim.bo[pending].bufhidden = "hide"
+    vim.cmd.enew()
+    vim.api.nvim_buf_set_lines(pending, 0, -1, false, { "first" })
+    vim.wait(0)
+    vim.cmd.buffer(pending)
+    vim.api.nvim_win_set_cursor(source_win, { 1, 0 })
+    vim.api.nvim_buf_set_lines(pending, 1, -1, false, { "second" })
+    vim.wait(0)
+
+    expect.equality(helpers.sign_at(2), "│")
     expect.equality(vim.api.nvim_win_get_cursor(source_win)[1], 1)
   end)
 
