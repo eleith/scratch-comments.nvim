@@ -43,8 +43,7 @@ function M.export(format, in_buffer)
   end
 
   local anchored, orphans = views.anchored(), views.orphans()
-  local count = #anchored + #orphans
-  if count == 0 then
+  if #anchored + #orphans == 0 then
     notify.info("No comments to export")
     return
   end
@@ -60,11 +59,11 @@ function M.export(format, in_buffer)
   end
 
   if not clipboard.copy(text) then
-    notify.error("Could not copy to the clipboard; no provider configured?")
+    notify.error("Could not copy to the clipboard; try :CommentExport!")
     return
   end
 
-  notify.info("Copied " .. count .. " comment(s)")
+  notify.info("Clipboard write requested")
 end
 
 return M

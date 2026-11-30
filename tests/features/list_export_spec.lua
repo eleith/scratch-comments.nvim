@@ -1,30 +1,17 @@
-local clipboard = require("scratch_comments.export.clipboard")
 local helpers = require("helpers")
 local scratch = require("scratch_comments")
 local store = require("scratch_comments.model.store")
 local expect = MiniTest.expect
 
-local copy = clipboard.copy
-local copied
 local source
 
 before_each(function()
   helpers.reset()
-  copied = nil
-  ---@diagnostic disable-next-line: duplicate-set-field -- test fake
-  clipboard.copy = function(text)
-    copied = text
-    return true
-  end
   source = helpers.buffer("export-fixture.lua", { "local a = 1", "local b = 2", "local c = 3" })
   vim.cmd("3Comment")
   helpers.write("on c")
   vim.cmd("1Comment")
   helpers.write("on a")
-end)
-
-after_each(function()
-  clipboard.copy = copy
 end)
 
 describe("json", function()
@@ -43,11 +30,42 @@ describe("json", function()
 end)
 
 describe(":CommentExport", function()
-  it("copies markdown by default, keeping the comments", function()
+  local original_provider, copied, paste_calls
+
+  local function reload_clipboard_provider(provider)
+    vim.g.clipboard = provider
+    vim.g.loaded_clipboard_provider = nil
+    vim.cmd.runtime("autoload/provider/clipboard.vim")
+  end
+
+  before_each(function()
+    original_provider = vim.g.clipboard
+    copied, paste_calls = nil, 0
+    local function copy(lines)
+      copied = table.concat(lines, "\n")
+    end
+    local function paste()
+      paste_calls = paste_calls + 1
+      return { { "old clipboard contents" }, "v" }
+    end
+    reload_clipboard_provider({
+      copy = { ["+"] = copy, ["*"] = copy },
+      paste = { ["+"] = paste, ["*"] = paste },
+    })
+  end)
+
+  after_each(function()
+    reload_clipboard_provider(original_provider)
+  end)
+
+  it("copies Markdown without reading the clipboard back", function()
     vim.cmd("CommentExport")
+    expect.equality(paste_calls, 0)
     expect.no_equality(copied:find("## export-fixture.lua", 1, true), nil)
     expect.no_equality(copied:find("on a", 1, true), nil)
     expect.equality(#vim.json.decode(scratch.render("json")).comments, 2)
+    local messages = helpers.notified()
+    expect.equality(messages[#messages], "Clipboard write requested")
   end)
 
   it("copies json", function()
@@ -55,16 +73,11 @@ describe(":CommentExport", function()
     expect.equality(vim.json.decode(copied).comments[2].comment, "on c")
   end)
 
-  it("says so when the clipboard can't be written", function()
-    ---@diagnostic disable-next-line: duplicate-set-field -- test fake
-    clipboard.copy = function()
-      return false
-    end
+  it("suggests scratch export when the clipboard provider is unavailable", function()
+    reload_clipboard_provider({})
     vim.cmd("CommentExport")
-    expect.equality(
-      helpers.notified()[#helpers.notified()],
-      "Could not copy to the clipboard; no provider configured?"
-    )
+    local messages = helpers.notified()
+    expect.equality(messages[#messages], "Could not copy to the clipboard; try :CommentExport!")
   end)
 
   it("copies nothing for an unknown format", function()

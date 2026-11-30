@@ -3,15 +3,10 @@ local M = {}
 ---@param text string
 ---@return boolean
 function M.copy(text)
-  local ok = pcall(vim.fn.setreg, "+", text)
-  if not ok then
-    return false
-  end
-
-  -- setreg never errors when no provider is configured, so confirm the
-  -- register actually holds what we put in it.
-  local ok_read, stored = pcall(vim.fn.getreg, "+")
-  return ok_read and stored == text
+  local ok, written = pcall(function()
+    return vim.fn.has("clipboard") == 1 and vim.fn.setreg("+", text) == 0
+  end)
+  return ok and written == true
 end
 
 return M

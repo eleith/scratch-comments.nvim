@@ -17,6 +17,7 @@
 - Fall back to filesystem lookup when Git cannot start.
 - Remove stale quickfix entries when clearing comments without touching other lists.
 - Leave the quickfix list alone if it contains rows from another plugin.
+- Export to write-only clipboards without trying to read the clipboard back.
 
 ### Changed
 
