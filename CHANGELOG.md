@@ -11,6 +11,8 @@
 - Keep a draft open and reject its first save if the source was edited,
   reloaded, or saved with pending changes.
 - Restore comments when reopening a multi-line URI buffer with a blank first line.
+- Keep comments orphaned when a live URI edit invalidates their range, even if
+  identical text remains. Parked comments still reattach on a matching reopen.
 
 ## [0.1.0] - 2026-09-30
 

@@ -86,8 +86,6 @@ function M.clear()
   store.clear()
 end
 
--- Remember the latest live range for parking, or for a URI provider that
--- replaces an already-attached line without changing its contents.
 ---@param comment ScratchComment
 ---@param bufnr integer
 ---@return boolean
@@ -122,8 +120,19 @@ function M.park_buffer(bufnr)
   end
 end
 
--- An active source may reopen under a different bufnr. Its old line number is
--- only trusted when the saved text still occupies that exact range.
+---@param bufnr integer
+---@param comment ScratchComment
+local function saved_text_matches(bufnr, comment)
+  local where = comment.last_location
+  if where.end_line > vim.api.nvim_buf_line_count(bufnr) then
+    return false
+  end
+  local ok, text =
+    pcall(views.text, bufnr, where.start_line, where.end_line, where.start_col, where.end_col)
+  return ok and table.concat(text, "\n") == comment.snippet
+end
+
+-- A parked comment reattaches only if its saved text is still at that range.
 ---@param bufnr integer
 ---@param definitive? boolean true after a completed ordinary file read
 function M.attach_buffer(bufnr, definitive)
@@ -142,27 +151,9 @@ function M.attach_buffer(bufnr, definitive)
   end
   local changed = false
   for _, comment in ipairs(store.all()) do
-    local where = comment.last_location
-    local matches = false
-    if
-      (comment.source_name == name or comment.bufnr == bufnr)
-      and where.end_line <= vim.api.nvim_buf_line_count(bufnr)
-    then
-      local ok, text =
-        pcall(views.text, bufnr, where.start_line, where.end_line, where.start_col, where.end_col)
-      matches = ok and table.concat(text, "\n") == comment.snippet
-    end
-    -- A provider may replace an already-matching line without changing its
-    -- text. Reanchor that exact range; a changed or deleted line is an orphan.
-    if is_uri and comment.bufnr == bufnr and anchors.is_orphaned(comment) then
-      if matches then
-        anchors.clear_all({ comment })
-        anchors.anchor(comment, where.start_line, where.end_line, where.start_col, where.end_col)
-      end
-      changed = true
-    end
     if comment.source_name == name and comment.state == "parked" then
-      if matches then
+      if saved_text_matches(bufnr, comment) then
+        local where = comment.last_location
         comment.bufnr = bufnr
         anchors.anchor(comment, where.start_line, where.end_line, where.start_col, where.end_col)
         comment.state = nil
@@ -171,6 +162,9 @@ function M.attach_buffer(bufnr, definitive)
         comment.state = "inactive"
         changed = true
       end
+    elseif is_uri and comment.bufnr == bufnr and anchors.is_orphaned(comment) then
+      -- Refresh the list, but leave the invalid mark in place for undo.
+      changed = true
     end
   end
   if changed then
@@ -228,24 +222,16 @@ vim.api.nvim_create_autocmd("BufEnter", {
       end
       if not watched[bufnr] then
         watched[bufnr] = vim.api.nvim_buf_attach(bufnr, false, {
-          on_lines = function(_, _, _, first, last, new_last)
-            -- The next provider change can invalidate the mark before a
-            -- scheduled snapshot runs. Track line shifts above it immediately.
-            for _, comment in ipairs(store.in_buffer(bufnr)) do
-              local where = comment.last_location
-              if first <= where.start_line - 1 and last <= where.start_line - 1 then
-                local delta = new_last - last
-                where.start_line = where.start_line + delta
-                where.end_line = where.end_line + delta
-              end
-            end
+          on_lines = function()
             vim.schedule(function()
-              if vim.api.nvim_buf_is_valid(bufnr) then
-                for _, comment in ipairs(store.in_buffer(bufnr)) do
-                  snapshot(comment, bufnr)
-                end
-                M.attach_buffer(bufnr)
+              if not vim.api.nvim_buf_is_loaded(bufnr) then
+                return
               end
+              -- Keep the last live snippet searchable if the comment becomes an orphan.
+              for _, comment in ipairs(store.in_buffer(bufnr)) do
+                snapshot(comment, bufnr)
+              end
+              M.attach_buffer(bufnr)
             end)
             if
               not paths.is_uri(name)
