@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## [0.2.0] - 2026-11-30
+
+### Changed
+
+- **Visual mapping update:** Replace `:Comment<CR>` with `<Cmd>Comment<CR>` in your
+  Visual mapping to keep commenting on exact characterwise selections. Keys and
+  Normal-mode mappings are unchanged. Explicit `:Comment` ranges use whole lines.
+- Simplify quickfix setup and remove unused test helpers and redundant tests.
+- Share card layout code between resizing and moving to another split.
+- Simplify delayed quickfix jumps by using the existing source reattachment callback.
+- Find the comment to open before reading its source text.
+
 ### Fixed
 
 - Keep unsaved comment drafts open when saving fails because the source buffer
@@ -20,17 +32,9 @@
 - Export to write-only clipboards without trying to read the clipboard back.
 - Keep nested backtick fences from breaking Markdown exports.
 
-### Changed
-
-- Simplify quickfix setup and remove unused test helpers and redundant tests.
-- Share card layout code between resizing and moving to another split.
-- Simplify delayed quickfix jumps by using the existing source reattachment callback.
-- `:Comment` ranges use whole lines. For exact Visual selections, use
-  `<Cmd>Comment<CR>` instead of `:Comment<CR>` in your Visual mapping.
-- Find the comment to open before reading its source text.
-
 ## [0.1.0] - 2026-09-30
 
 - First tagged release.
 
+[0.2.0]: https://git.eleith.com/eleith/scratch-comments.nvim/src/tag/v0.2.0
 [0.1.0]: https://git.eleith.com/eleith/scratch-comments.nvim/src/tag/v0.1.0

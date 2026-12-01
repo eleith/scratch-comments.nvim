@@ -14,8 +14,10 @@ of each comment associated to the right location.
 afterwards, i can export all the comments to my clipboard (or a file) and
 handoff to an LLM or teammate.
 
-i've found it useful in reviewing plans, code diffs and more. no extra fluff, no
-coordination with a custom agent, format, or process.
+i've found it useful in reviewing plans, code diffs, [personal
+essays](https://hi.eleith.com/pieces/words/scratching-an-itch-with-scratch-comments)
+and more. no extra fluff, no coordination with a custom agent, format, or
+process.
 
 just text.
 
